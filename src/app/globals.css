@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+:root {
+  --ink-purple: #6d30eb;
+  --ink-purple-deep: #531ec7;
+  --ink-purple-soft: #8d5bf5;
+  --lotls-yellow: #ffda3e;
+  --lotls-cream: #fff6d1;
+  --lotls-ink: #141018;
+  --lotls-body: #232027;
+}
+
+html {
+  scroll-behavior: smooth;
+  background: var(--ink-purple);
+}
+
+body {
+  background: var(--ink-purple);
+  color: #ffffff;
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display), "Patrick Hand", cursive;
+}
+
+/* Signature hand-drawn Lotls gradient headline echoing reference */
+.lotls-gradient-text {
+  background: linear-gradient(92deg, #ffda3e 0%, #fff6d1 46%, #c7b5ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Gentle floating motion on corner peekers */
+@keyframes lotls-float-a {
+  0%, 100% { transform: translateY(0px) rotate(var(--rot, 0deg)); }
+  50% { transform: translateY(-10px) rotate(calc(var(--rot, 0deg) + 2deg)); }
+}
+@keyframes lotls-float-b {
+  0%, 100% { transform: translateY(0px) rotate(var(--rot, 0deg)); }
+  50% { transform: translateY(-8px) rotate(calc(var(--rot, 0deg) - 2deg)); }
+}
+.float-a { animation: lotls-float-a 5.5s ease-in-out infinite; }
+.float-b { animation: lotls-float-b 6.5s ease-in-out infinite; }
+
+/* Playful tactile pill button shadow matching doodle vibe */
+.doodle-btn {
+  border: 3px solid #141018;
+  box-shadow: 0 5px 0 #141018;
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+.doodle-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 0 #141018;
+}
+.doodle-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #141018;
+}
+
+/* Smooth accordion transition */
+.faq-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 280ms ease;
+}
+.faq-content[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+.faq-inner {
+  overflow: hidden;
+}
+
+/* Custom branded Lotls scrollbar for horizontal carousel */
+@supports not selector(::-webkit-scrollbar) {
+  .lotls-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: #ffda3e #531ec7;
+  }
+}
+.lotls-scrollbar::-webkit-scrollbar {
+  height: 12px;
+}
+.lotls-scrollbar::-webkit-scrollbar-track {
+  background: #531ec7;
+  border: 2px solid #141018;
+  border-radius: 999px;
+}
+.lotls-scrollbar::-webkit-scrollbar-thumb {
+  background: #ffda3e;
+  border: 2px solid #141018;
+  border-radius: 999px;
+}
+.lotls-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #fff6d1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .float-a, .float-b { animation: none; }
+  html { scroll-behavior: auto; }
+}
