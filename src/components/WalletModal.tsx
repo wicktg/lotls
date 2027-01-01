@@ -81,13 +81,9 @@ export function WalletModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  if (!open) return null;
-
-  const canContinue = followed && engaged;
-
   // Auto-check pasted/entered valid X reply URL via dryRun (no extra spinner row)
   useEffect(() => {
-    if (step !== 2) return;
+    if (!FCFS_OPEN || !open || step !== 2) return;
     const trimmed = replyUrl.trim();
     if (!trimmed) {
       abortRef.current?.abort();
@@ -156,7 +152,11 @@ export function WalletModal({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [replyUrl, step]);
+  }, [open, replyUrl, step]);
+
+  if (!open) return null;
+
+  const canContinue = followed && engaged;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
