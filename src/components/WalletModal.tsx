@@ -235,30 +235,7 @@ export function WalletModal({
         }}
       >
         {!FCFS_OPEN ? (
-          <div style={{ textAlign: "center", padding: "12px 0 18px" }}>
-            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close modal"
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 999,
-                  border: "none",
-                  backgroundColor: "rgba(255, 255, 255, 0.14)",
-                  color: "#ffffff",
-                  fontSize: 13,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                  lineHeight: 1,
-                }}
-              >
-                ✕
-              </button>
-            </div>
+          <div style={{ textAlign: "center", padding: "20px 0" }}>
             <h3
               id="fcfs-modal-title"
               className="font-display"
