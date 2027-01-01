@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { SITE } from "@/lib/site";
+import { trackEvent } from "@/lib/track";
 import { XIcon } from "./XIcon";
 
 export function HeaderAndRail() {
@@ -40,6 +41,7 @@ export function HeaderAndRail() {
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Follow Lotls on X"
+          onClick={() => trackEvent("x_click", { location: "header" })}
           className="relative z-10 hidden sm:inline-flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#141018] bg-[#141018] text-white hover:bg-[#ffda3e] hover:text-[#141018] transition-colors"
         >
           <XIcon className="h-4 w-4" />

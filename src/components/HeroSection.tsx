@@ -1,6 +1,7 @@
 "use client";
 
 import { SITE } from "@/lib/site";
+import { trackEvent } from "@/lib/track";
 
 export function HeroSection({ onConnectClick }: { onConnectClick: () => void }) {
   return (
@@ -79,13 +80,17 @@ export function HeroSection({ onConnectClick }: { onConnectClick: () => void }) 
 
         <div className="mt-10 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
           <button
-            onClick={onConnectClick}
+            onClick={() => {
+              trackEvent("fcfs_click", { location: "hero" });
+              onConnectClick();
+            }}
             className="doodle-btn rounded-full bg-[#ffda3e] px-8 py-3.5 text-sm sm:text-base font-extrabold uppercase tracking-wider text-[#141018] cursor-pointer"
           >
             Apply for FCFS
           </button>
           <a
             href="#collection"
+            onClick={() => trackEvent("explore_click", { location: "hero" })}
             className="inline-flex items-center gap-2 rounded-full border-2 border-white/40 bg-white/10 backdrop-blur-sm px-6 py-3.5 text-sm font-bold text-white hover:border-[#ffda3e] hover:text-[#ffda3e] transition-colors"
           >
             Explore Lotls ↓

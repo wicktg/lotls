@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { SITE } from "@/lib/site";
-import { getSupabasePublic } from "@/lib/supabase";
 
 const ALLOCATION = [
   {
@@ -40,50 +38,6 @@ const ALLOCATION = [
 ] as const;
 
 export function MintSection() {
-  const [liveCount, setLiveCount] = useState<number | null>(null);
-
-  useEffect(() => {
-    let active = true;
-
-    // Initial live snapshot
-    fetch("/api/fcfs-stats", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (active && data?.configured && typeof data.count === "number") {
-          setLiveCount(data.count);
-        }
-      })
-      .catch(() => {});
-
-    // Zero-delay Supabase Realtime subscription on aggregate counter
-    const supabase = getSupabasePublic();
-    if (!supabase) return () => { active = false; };
-
-    const channel = supabase
-      .channel("lotls-fcfs-counter")
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "site_metrics",
-          filter: "key=eq.fcfs_applications",
-        },
-        (payload) => {
-          const next = (payload.new as { count?: number | string })?.count;
-          if (active && next !== undefined && next !== null) {
-            setLiveCount(Number(next));
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      active = false;
-      supabase.removeChannel(channel);
-    };
-  }, []);
-
   return (
     <section
       id="mint"
@@ -117,21 +71,6 @@ export function MintSection() {
           >
             {SITE.supply} total supply on {SITE.chain}
           </p>
-          {liveCount !== null && (
-            <p
-              style={{
-                marginTop: 8,
-                marginBottom: 0,
-                fontSize: 12,
-                fontWeight: 700,
-                letterSpacing: "0.06em",
-                textTransform: "uppercase",
-                color: "#ffda3e",
-              }}
-            >
-              {liveCount.toLocaleString()} / 432 FCFS applied
-            </p>
-          )}
         </div>
 
         {/* Proportional supply allocation bar */}

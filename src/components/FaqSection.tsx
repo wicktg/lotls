@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { FAQS } from "@/lib/site";
+import { trackEvent } from "@/lib/track";
 
 export function FaqSection() {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
@@ -25,7 +26,10 @@ export function FaqSection() {
                 className="overflow-hidden rounded-2xl border-[3px] border-[#141018] bg-[#fff6d1] shadow-[0_5px_0_rgba(20,16,24,0.9)]"
               >
                 <button
-                  onClick={() => setOpenIdx(isOpen ? null : idx)}
+                  onClick={() => {
+                    if (!isOpen) trackEvent("faq_open", { question: item.q });
+                    setOpenIdx(isOpen ? null : idx);
+                  }}
                   aria-expanded={isOpen}
                   className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left cursor-pointer"
                 >

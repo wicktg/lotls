@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ROADMAP_STEPS, SITE } from "@/lib/site";
+import { trackEvent } from "@/lib/track";
 import { XIcon } from "./XIcon";
 
 export function RoadmapSection() {
@@ -108,6 +109,7 @@ export function RoadmapSection() {
                         href={SITE.xUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => trackEvent("x_click", { location: "roadmap" })}
                         className="mt-4 inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-[#ffda3e] hover:text-white transition-colors"
                       >
                         <span className="inline-flex items-center gap-1.5">

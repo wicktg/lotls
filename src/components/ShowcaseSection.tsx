@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import lotlsData from "@/data/lotls.json";
 import { SITE } from "@/lib/site";
+import { trackEvent } from "@/lib/track";
 
 type LotlItem = (typeof lotlsData)[number];
 
@@ -70,7 +71,10 @@ export function ShowcaseSection() {
           {featured.map((item) => (
             <button
               key={item.id}
-              onClick={() => setSelected(item)}
+              onClick={() => {
+                trackEvent("lotl_inspect", { id: item.id, name: item.fullSet || item.name });
+                setSelected(item);
+              }}
               className="group flex items-center gap-5 rounded-3xl border-[3px] border-[#141018] bg-[#531ec7] p-3.5 text-left shadow-[0_6px_0_#141018] transition-transform hover:-translate-y-1 cursor-pointer"
             >
               <img
@@ -113,7 +117,10 @@ export function ShowcaseSection() {
             return (
               <button
                 key={item.id}
-                onClick={() => setSelected(item)}
+                onClick={() => {
+                  trackEvent("lotl_inspect", { id: item.id, name: item.name });
+                  setSelected(item);
+                }}
                 className={`group shrink-0 snap-center overflow-hidden rounded-2xl border-[3px] border-[#141018] shadow-[0_8px_0_rgba(20,16,24,0.45)] transition-transform duration-200 hover:-translate-y-2 hover:z-20 cursor-pointer ${scale}`}
               >
                 <img
