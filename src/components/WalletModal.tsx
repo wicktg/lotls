@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SITE } from "@/lib/site";
 import { parseTweetUrl, shortWallet } from "@/lib/fcfs";
 import { XIcon } from "./XIcon";
@@ -13,6 +13,7 @@ type SubmissionResult = {
 };
 
 const STORAGE_KEY = "lotls_fcfs_submission_v1";
+const FCFS_OPEN = false;
 
 function CheckIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
   return (
@@ -45,9 +46,16 @@ export function WalletModal({
   const [engaged, setEngaged] = useState(false);
   const [replyUrl, setReplyUrl] = useState("");
   const [inputFocused, setInputFocused] = useState(false);
-  const [verifying, setVerifying] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [preview, setPreview] = useState<{
+    handle: string;
+    wallet: string;
+    replyUrl: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SubmissionResult | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     try {
@@ -77,33 +85,99 @@ export function WalletModal({
 
   const canContinue = followed && engaged;
 
-  async function handleVerify(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-
-    const parsed = parseTweetUrl(replyUrl);
-    if (!parsed) {
-      setError(
-        "Paste a valid X reply link (https://x.com/yourhandle/status/...)."
-      );
+  // Auto-check pasted/entered valid X reply URL via dryRun (no extra spinner row)
+  useEffect(() => {
+    if (step !== 2) return;
+    const trimmed = replyUrl.trim();
+    if (!trimmed) {
+      abortRef.current?.abort();
+      setPreview(null);
+      setChecking(false);
+      setError(null);
       return;
     }
 
-    setVerifying(true);
+    const parsed = parseTweetUrl(trimmed);
+    if (!parsed) {
+      abortRef.current?.abort();
+      setPreview(null);
+      setChecking(false);
+      return;
+    }
+
+    // Avoid re-checking identical verified URL
+    if (preview && preview.replyUrl === parsed.canonicalUrl) return;
+
+    const timer = window.setTimeout(async () => {
+      abortRef.current?.abort();
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
+
+      setChecking(true);
+      setPreview(null);
+      setError(null);
+
+      try {
+        const endpoint =
+          process.env.NEXT_PUBLIC_VERIFY_API_URL || "/api/verify-reply";
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ replyUrl: parsed.canonicalUrl, dryRun: true }),
+          signal: ctrl.signal,
+        });
+
+        const data = await res.json().catch(() => null);
+        if (ctrl.signal.aborted) return;
+
+        if (!res.ok || !data?.ok || !data?.wallet) {
+          setError(
+            data?.error ||
+              "Could not verify that reply right now. Please check the link and try again."
+          );
+          return;
+        }
+
+        setPreview({
+          handle: data.handle,
+          wallet: data.wallet,
+          replyUrl: data.replyUrl,
+        });
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        setError(
+          "Verification service unreachable. Please check the link and try again."
+        );
+      } finally {
+        if (!ctrl.signal.aborted) setChecking(false);
+      }
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [replyUrl, step]);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!preview || submitting || checking) return;
+    setError(null);
+    setSubmitting(true);
+
     try {
       const endpoint =
         process.env.NEXT_PUBLIC_VERIFY_API_URL || "/api/verify-reply";
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ replyUrl: parsed.canonicalUrl }),
+        body: JSON.stringify({ replyUrl: preview.replyUrl, dryRun: false }),
       });
 
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) {
         setError(
           data?.error ||
-            "Could not verify that reply right now. Please check the link and try again."
+            "Could not save your application right now. Please try again."
         );
         return;
       }
@@ -123,10 +197,10 @@ export function WalletModal({
       }
     } catch {
       setError(
-        "Verification service unreachable. Please make sure the reply link is valid and try again."
+        "Verification service unreachable. Please check the link and try again."
       );
     } finally {
-      setVerifying(false);
+      setSubmitting(false);
     }
   }
 
@@ -160,6 +234,46 @@ export function WalletModal({
           boxShadow: "none",
         }}
       >
+        {!FCFS_OPEN ? (
+          <div style={{ textAlign: "center", padding: "12px 0 18px" }}>
+            <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close modal"
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 999,
+                  border: "none",
+                  backgroundColor: "rgba(255, 255, 255, 0.14)",
+                  color: "#ffffff",
+                  fontSize: 13,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                  lineHeight: 1,
+                }}
+              >
+                ✕
+              </button>
+            </div>
+            <h3
+              id="fcfs-modal-title"
+              className="font-display"
+              style={{
+                margin: 0,
+                fontSize: 32,
+                lineHeight: 1.15,
+                color: "#ffda3e",
+              }}
+            >
+              Applications are closed
+            </h3>
+          </div>
+        ) : (
+        <>
         {/* Top bar: minimal 3-step indicator + close */}
         <div
           style={{
@@ -411,9 +525,9 @@ export function WalletModal({
           </div>
         )}
 
-        {/* STEP 2: Submit Reply Link & Verify EVM Wallet */}
+        {/* STEP 2: Auto-verify reply URL -> show full EVM wallet -> Next submits */}
         {step === 2 && (
-          <form onSubmit={handleVerify} noValidate>
+          <form onSubmit={handleSubmit} noValidate>
             <h3
               id="fcfs-modal-title"
               className="font-display"
@@ -452,6 +566,7 @@ export function WalletModal({
                 onBlur={() => setInputFocused(false)}
                 onChange={(e) => {
                   setReplyUrl(e.target.value);
+                  setPreview(null);
                   if (error) setError(null);
                 }}
                 style={{
@@ -459,17 +574,36 @@ export function WalletModal({
                   boxSizing: "border-box",
                   borderRadius: 14,
                   padding: "13px 16px",
-                  fontSize: 14,
+                  fontSize: 13.5,
                   color: "#ffffff",
                   backgroundColor: "rgba(20, 16, 24, 0.25)",
-                  border: inputFocused
-                    ? "1.5px solid #ffda3e"
-                    : "1.5px solid rgba(255, 255, 255, 0.18)",
+                  border:
+                    preview || inputFocused
+                      ? "1.5px solid #ffda3e"
+                      : checking
+                      ? "1.5px solid rgba(255, 218, 62, 0.45)"
+                      : "1.5px solid rgba(255, 255, 255, 0.18)",
                   outline: "none",
                   boxShadow: "none",
                 }}
               />
             </div>
+
+            {preview && !error && (
+              <div
+                style={{
+                  marginTop: 10,
+                  padding: "0 4px",
+                  fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+                  fontSize: 11.5,
+                  lineHeight: 1.4,
+                  color: "#ffda3e",
+                  wordBreak: "break-all",
+                }}
+              >
+                {preview.wallet}
+              </div>
+            )}
 
             {error && (
               <div
@@ -491,9 +625,9 @@ export function WalletModal({
 
             <button
               type="submit"
-              disabled={verifying || !replyUrl.trim()}
+              disabled={!preview || checking || submitting}
               style={{
-                marginTop: 20,
+                marginTop: preview || error ? 18 : 20,
                 width: "100%",
                 borderRadius: 999,
                 padding: "13px 20px",
@@ -502,29 +636,37 @@ export function WalletModal({
                 letterSpacing: "0.06em",
                 textTransform: "uppercase",
                 border:
-                  verifying || !replyUrl.trim()
+                  !preview || checking || submitting
                     ? "2px solid transparent"
                     : "2px solid #141018",
                 backgroundColor:
-                  verifying || !replyUrl.trim()
+                  !preview || checking || submitting
                     ? "rgba(255, 255, 255, 0.16)"
                     : "#ffda3e",
                 color:
-                  verifying || !replyUrl.trim()
+                  !preview || checking || submitting
                     ? "rgba(255, 255, 255, 0.55)"
                     : "#141018",
                 cursor:
-                  verifying || !replyUrl.trim() ? "not-allowed" : "pointer",
+                  !preview || checking || submitting
+                    ? "not-allowed"
+                    : "pointer",
                 boxShadow: "none",
               }}
             >
-              {verifying ? "Verifying reply..." : "Verify & Submit"}
+              {checking
+                ? "Checking..."
+                : submitting
+                ? "Submitting..."
+                : "Next →"}
             </button>
 
             <button
               type="button"
               onClick={() => {
+                abortRef.current?.abort();
                 setError(null);
+                setChecking(false);
                 setStep(1);
               }}
               style={{
@@ -603,6 +745,8 @@ export function WalletModal({
               .
             </p>
           </div>
+        )}
+        </>
         )}
       </div>
     </div>

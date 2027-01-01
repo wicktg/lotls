@@ -56,6 +56,13 @@ export function isValidEvmAddress(addr: string): boolean {
   return true;
 }
 
+export function extractAuthorHandle(authorUrl: string): string | null {
+  const match = authorUrl
+    .trim()
+    .match(/^https?:\/\/(?:www\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/?(?:[?#].*)?$/i);
+  return match ? `@${match[1]}` : null;
+}
+
 export function extractEvmWallet(text: string): string | null {
   const matches = text.match(EVM_ADDRESS_RE);
   if (!matches) return null;

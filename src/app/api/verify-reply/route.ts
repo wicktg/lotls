@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { extractEvmWallet, parseTweetUrl, stripHtml } from "@/lib/fcfs";
+import {
+  extractAuthorHandle,
+  extractEvmWallet,
+  parseTweetUrl,
+  stripHtml,
+} from "@/lib/fcfs";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +30,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => null);
     const replyUrl = typeof body?.replyUrl === "string" ? body.replyUrl : "";
+    const dryRun = body?.dryRun === true;
 
     const parsed = parseTweetUrl(replyUrl);
     if (!parsed) {
@@ -38,43 +44,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const handle = `@${parsed.handle}`;
-    const handleNormalized = handle.toLowerCase();
     const supabase = getSupabaseAdmin();
 
-    // Fast pre-check for duplicate X handle or reply URL before calling X oEmbed
+    // Pre-check reply_status_id before calling X oEmbed
     if (supabase) {
-      const [{ data: existingHandle }, { data: existingReply }] =
-        await Promise.all([
-          supabase
-            .from("fcfs_applications")
-            .select("id")
-            .ilike("x_handle", handleNormalized)
-            .maybeSingle(),
-          supabase
-            .from("fcfs_applications")
-            .select("id")
-            .eq("reply_status_id", parsed.statusId)
-            .maybeSingle(),
-        ]);
-
-      if (existingHandle) {
-        logAudit("fcfs_duplicate_handle", {
-          x_handle: handle,
-          meta: { replyUrl: parsed.canonicalUrl },
-        });
-        return NextResponse.json(
-          {
-            ok: false,
-            error: `This X account (${handle}) has already submitted an application.`,
-          },
-          { status: 409 }
-        );
-      }
+      const { data: existingReply } = await supabase
+        .from("fcfs_applications")
+        .select("id")
+        .eq("reply_status_id", parsed.statusId)
+        .maybeSingle();
 
       if (existingReply) {
         logAudit("fcfs_duplicate_reply", {
-          x_handle: handle,
           meta: { statusId: parsed.statusId },
         });
         return NextResponse.json(
@@ -87,8 +68,9 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Fetch via X public oEmbed using status ID (no API key needed)
     const oembedUrl = `https://publish.twitter.com/oembed?omit_script=true&dnt=true&url=${encodeURIComponent(
-      parsed.oembedTargetUrl
+      `https://twitter.com/i/status/${parsed.statusId}`
     )}`;
 
     const controller = new AbortController();
@@ -110,7 +92,6 @@ export async function POST(req: NextRequest) {
 
     if (!oembedRes.ok) {
       logAudit("fcfs_oembed_failed", {
-        x_handle: handle,
         meta: { status: oembedRes.status, replyUrl: parsed.canonicalUrl },
       });
       return NextResponse.json(
@@ -129,15 +110,30 @@ export async function POST(req: NextRequest) {
       author_url?: string;
     };
 
-    if (!data?.html) {
+    if (!data?.html || !data?.author_url) {
       return NextResponse.json(
         {
           ok: false,
-          error: "Reply text could not be read. Please double-check the link.",
+          error: "Reply details could not be read. Please double-check the link.",
         },
         { status: 422 }
       );
     }
+
+    // Always use the real author handle returned by X oEmbed (prevents URL spoofing)
+    const handle = extractAuthorHandle(data.author_url);
+    if (!handle) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Could not verify the X account that posted this reply.",
+        },
+        { status: 422 }
+      );
+    }
+
+    const canonicalUrl = `https://x.com/${handle.slice(1)}/status/${parsed.statusId}`;
+    const handleNormalized = handle.toLowerCase();
 
     const plainText = stripHtml(data.html);
     const wallet = extractEvmWallet(plainText);
@@ -145,7 +141,7 @@ export async function POST(req: NextRequest) {
     if (!wallet) {
       logAudit("fcfs_wallet_missing", {
         x_handle: handle,
-        meta: { replyUrl: parsed.canonicalUrl },
+        meta: { replyUrl: canonicalUrl },
       });
       return NextResponse.json(
         {
@@ -160,20 +156,44 @@ export async function POST(req: NextRequest) {
     const walletNormalized = wallet.toLowerCase();
     const verifiedAt = new Date().toISOString();
 
-    // Persist to Supabase with real-time duplicate wallet detection
+    // Persist to Supabase with real-time duplicate handle + wallet detection
     if (supabase) {
-      const { data: existingWallet } = await supabase
-        .from("fcfs_applications")
-        .select("id")
-        .ilike("wallet", walletNormalized)
-        .maybeSingle();
+      const [{ data: existingHandle }, { data: existingWallet }] =
+        await Promise.all([
+          supabase
+            .from("fcfs_applications")
+            .select("id")
+            .ilike("x_handle", handleNormalized)
+            .maybeSingle(),
+          supabase
+            .from("fcfs_applications")
+            .select("id")
+            .ilike("wallet", walletNormalized)
+            .maybeSingle(),
+        ]);
+
+      if (existingHandle) {
+        logAudit("fcfs_duplicate_handle", {
+          x_handle: handle,
+          meta: { replyUrl: canonicalUrl },
+        });
+        return NextResponse.json(
+          {
+            ok: false,
+            error: `This X account (${handle}) has already submitted an application.`,
+          },
+          { status: 409 }
+        );
+      }
 
       if (existingWallet) {
-        logAudit("fcfs_duplicate_wallet", {
-          x_handle: handle,
-          wallet,
-          meta: { replyUrl: parsed.canonicalUrl },
-        });
+        if (!dryRun) {
+          logAudit("fcfs_duplicate_wallet", {
+            x_handle: handle,
+            wallet,
+            meta: { replyUrl: canonicalUrl },
+          });
+        }
         return NextResponse.json(
           {
             ok: false,
@@ -183,12 +203,25 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      if (dryRun) {
+        return NextResponse.json(
+          {
+            ok: true,
+            dryRun: true,
+            handle,
+            wallet,
+            replyUrl: canonicalUrl,
+          },
+          { status: 200 }
+        );
+      }
+
       const { error: insertError } = await supabase
         .from("fcfs_applications")
         .insert({
           x_handle: handle,
           wallet,
-          reply_url: parsed.canonicalUrl,
+          reply_url: canonicalUrl,
           reply_status_id: parsed.statusId,
           status: "verified",
           source: "web",
@@ -196,7 +229,6 @@ export async function POST(req: NextRequest) {
         });
 
       if (insertError) {
-        // Postgres 23505 catches simultaneous duplicate race conditions atomically
         if (insertError.code === "23505") {
           logAudit("fcfs_duplicate_race", {
             x_handle: handle,
@@ -225,20 +257,32 @@ export async function POST(req: NextRequest) {
       logAudit("fcfs_verified", {
         x_handle: handle,
         wallet,
-        meta: { replyUrl: parsed.canonicalUrl },
+        meta: { replyUrl: canonicalUrl },
       });
+    }
+
+    if (dryRun) {
+      return NextResponse.json(
+        {
+          ok: true,
+          dryRun: true,
+          handle,
+          wallet,
+          replyUrl: canonicalUrl,
+        },
+        { status: 200 }
+      );
     }
 
     const payload = {
       ok: true,
       handle,
       wallet,
-      replyUrl: parsed.canonicalUrl,
+      replyUrl: canonicalUrl,
       verifiedAt,
       stored: Boolean(supabase),
     };
 
-    // Optional secondary webhook forwarder
     const webhook = process.env.FCFS_WEBHOOK_URL;
     if (webhook) {
       fetch(webhook, {
