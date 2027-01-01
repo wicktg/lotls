@@ -31,8 +31,8 @@ export const ROADMAP_STEPS = [
   },
   {
     pct: "Phase 3",
-    title: "Snapshot & utility prep",
-    desc: "Holder snapshot taken for the initial $LOTLS airdrop alongside utility development and launch preparation.",
+    title: "Holder rewards & prep",
+    desc: "Holder snapshot and prep ahead of $LOTLS. Holders receive a share of $LOTLS trading fees, with more surprises to come.",
     image: "/assets/lotls/211.svg",
     alt: "Lotls #211 Mecha",
     showXLink: false,
