@@ -3,7 +3,7 @@
 import { SITE } from "@/lib/site";
 import { trackEvent } from "@/lib/track";
 
-export function HeroSection({ onConnectClick }: { onConnectClick: () => void }) {
+export function HeroSection() {
   return (
     <section
       id="top"
@@ -79,15 +79,15 @@ export function HeroSection({ onConnectClick }: { onConnectClick: () => void }) 
         </p>
 
         <div className="mt-10 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-          <button
-            onClick={() => {
-              trackEvent("fcfs_click", { location: "hero" });
-              onConnectClick();
-            }}
+          <a
+            href={SITE.pinnedTweetUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => trackEvent("fcfs_click", { location: "hero" })}
             className="doodle-btn rounded-full bg-[#ffda3e] px-8 py-3.5 text-sm sm:text-base font-extrabold uppercase tracking-wider text-[#141018] cursor-pointer"
           >
             Apply for FCFS
-          </button>
+          </a>
           <a
             href="#collection"
             onClick={() => trackEvent("explore_click", { location: "hero" })}

@@ -9,7 +9,7 @@ export const SITE = {
   xUrl: "https://x.com/lotlsonink",
   xHandle: "@lotlsonink",
   // Replace with your exact pinned tweet URL when live
-  pinnedTweetUrl: "https://x.com/lotlsonink",
+  pinnedTweetUrl: "https://x.com/lotlsonink/status/2138935136620274166?s=20",
 } as const;
 
 export const ROADMAP_STEPS = [
