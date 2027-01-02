@@ -1,9 +1,20 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { SITE } from "@/lib/site";
 import { trackEvent } from "@/lib/track";
 
 export function HeroSection() {
+  const [closedOpen, setClosedOpen] = useState(false);
+
+  useEffect(() => {
+    if (!closedOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setClosedOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [closedOpen]);
   return (
     <section
       id="top"
@@ -79,15 +90,16 @@ export function HeroSection() {
         </p>
 
         <div className="mt-10 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-          <a
-            href={SITE.pinnedTweetUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => trackEvent("fcfs_click", { location: "hero" })}
+          <button
+            type="button"
+            onClick={() => {
+              trackEvent("fcfs_click", { location: "hero" });
+              setClosedOpen(true);
+            }}
             className="doodle-btn rounded-full bg-[#ffda3e] px-8 py-3.5 text-sm sm:text-base font-extrabold uppercase tracking-wider text-[#141018] cursor-pointer"
           >
             Apply for FCFS
-          </a>
+          </button>
           <a
             href="#collection"
             onClick={() => trackEvent("explore_click", { location: "hero" })}
@@ -97,6 +109,50 @@ export function HeroSection() {
           </a>
         </div>
       </div>
+
+      {closedOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Applications are closed"
+          onClick={() => setClosedOpen(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 50,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "20px",
+            backgroundColor: "rgba(20, 16, 24, 0.45)",
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: "360px",
+              borderRadius: "24px",
+              border: "2px solid #141018",
+              backgroundColor: "#6d30eb",
+              padding: "36px 28px",
+              textAlign: "center",
+            }}
+          >
+            <p
+              className="font-display"
+              style={{
+                margin: 0,
+                fontSize: "28px",
+                lineHeight: 1.2,
+                color: "#ffda3e",
+              }}
+            >
+              Applications are closed.
+            </p>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
