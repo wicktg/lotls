@@ -19,8 +19,30 @@ create index if not exists audit_events_event_type_idx
 alter table public.audit_events enable row level security;
 -- No anon/public policies: server API route (/api/track) writes via SUPABASE_SERVICE_ROLE_KEY only.
 
--- Optional cleanup if you previously created the unused FCFS form tables:
--- drop trigger if exists trg_sync_fcfs_count on public.fcfs_applications;
--- drop function if exists public.sync_fcfs_count();
--- drop table if exists public.fcfs_applications;
--- drop table if exists public.site_metrics;
+-- Eligible wallets for /checker (managed manually via SQL Editor or Table Editor)
+create table if not exists public.eligible_wallets (
+  address text primary key
+    check (address ~ '^0x[0-9a-f]{40}$'),
+  spot text not null
+    check (spot in ('GTD Whitelist', 'FCFS')),
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.normalize_eligible_wallet()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.address := lower(trim(new.address));
+  new.spot := trim(new.spot);
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_normalize_eligible_wallet on public.eligible_wallets;
+create trigger trg_normalize_eligible_wallet
+  before insert or update on public.eligible_wallets
+  for each row execute function public.normalize_eligible_wallet();
+
+alter table public.eligible_wallets enable row level security;
+-- No anon/public policies: server API route (/api/check-wallet) reads a single wallet via SUPABASE_SERVICE_ROLE_KEY only.
